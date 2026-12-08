@@ -178,7 +178,9 @@ class Policy:
                 return True
             settled = input_covered or now >= self.activity_after
             want_return = exclusive and bool(physical) and settled and (self.pending_return or self.recovery_pending)
-            want_reserve = not exclusive and (not physical or power != 0)
+            # Let Mutter wake a physical mirror in place.
+            physical_mirror = any(len(row[-1]) > 1 for row in local)
+            want_reserve = not exclusive and (not physical or (power != 0 and not physical_mirror))
             if (want_return or want_reserve) and other_stream_active():
                 if power != 0:
                     display.power(enable=True)

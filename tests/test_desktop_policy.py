@@ -99,6 +99,16 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.p.restore_physical(self.d)
         self.assertTrue(self.p.pending_return)
 
+    def test_standby_keeps_physical_mirror_in_place(self):
+        self.d.layout=[(0,0,1.,0,True,[('DP-3','1080p',{}),('DP-4','1080p',{})])]
+        self.d.primary='DP-3'
+        self.d.power.return_value=1
+        self.p.tick()
+        self.d.only.assert_not_called()
+        self.d.apply.assert_not_called()
+        self.d.power.assert_called_once_with()
+        policy.atomic_json.assert_called_once_with(policy.LAYOUT,self.d.layout)
+
     def test_sleep_saves_layout_before_reserve(self):
         self.d.layout=[row('DP-4')];self.d.primary='DP-4';self.d.power.return_value=1
         self.p.tick();self.d.only.assert_called_once()
