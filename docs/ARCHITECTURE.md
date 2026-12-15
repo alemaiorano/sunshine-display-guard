@@ -9,9 +9,9 @@ are excluded by their sysfs path; Bluetooth UHID paths remain eligible.
 
 The unprivileged policy uses Mutter DisplayConfig, the idle monitor, a normalized
 saved layout and a single per-user transaction lock. It detects connected and
-active outputs, not the physical power button. On standby it preserves a
-confirmed physical layout before selecting the reserve; confirmed input latches
-a return request. A live stream lease vetoes topology changes. Input coverage
+active outputs, not the physical power button. On standby it keeps physical mirrors configured so Mutter can wake them in
+place. For other layouts it saves the confirmed arrangement before selecting
+the reserve. Confirmed input latches a return request. A live stream lease vetoes topology changes. Input coverage
 can be ready, legitimately empty, degraded or unknown. Degraded input falls back
 to compositor idle; that fallback can misclassify synthetic activity.
 

@@ -46,7 +46,7 @@ def other_stream_active():
     )
     # journalctl -g exits 1 when the stream has never connected. Distinguish
     # that normal empty result from unavailable journal/permission failures.
-    if result.returncode and not (result.returncode == 1 and not result.stdout and not result.stderr):
+    if result.stderr or (result.returncode and not (result.returncode == 1 and not result.stdout)):
         raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
     active = 0
     for line in result.stdout.splitlines():
@@ -126,14 +126,15 @@ class Policy:
         try:
             display = Display()
             physical = set(display.modes) - {RESERVE}
-            now = time.monotonic()
             idletime = int(self.idle.GetIdletime())
+            idle_at = time.monotonic()
+            observer = read_snapshot()
+            now = time.monotonic() if observer is not None else idle_at
             # Without input, idletime grows by elapsed time. Comparing only the
             # old/new values misses continuous input and short polling intervals.
             active = ((self.last_idle is None and idletime < 2000) or
                       (self.last_tick is not None and
-                       idletime < self.last_idle + (now-self.last_tick)*1000 - 150))
-            observer = read_snapshot(now)
+                       idletime < self.last_idle + (idle_at-self.last_tick)*1000 - 150))
             coverage = input_health(observer, now)
             input_covered = coverage in ('ready', 'no_devices')
             if observer is not None:
@@ -150,7 +151,7 @@ class Policy:
             # In fallback, latch activity even inside the settling window. It
             # may be deferred, but a genuine single input is never consumed.
             returned = self.last_physical is not None and bool(physical-self.last_physical)
-            self.last_idle, self.last_tick, self.last_physical = idletime, now, physical
+            self.last_idle, self.last_tick, self.last_physical = idletime, idle_at, physical
             if active or returned:
                 self.pending_return = True
             lease = read_lease()
@@ -176,7 +177,7 @@ class Policy:
                 display.power(enable=True)
                 helper.sync_primary()
                 return True
-            settled = input_covered or now >= self.activity_after
+            settled = input_covered or idle_at >= self.activity_after
             want_return = exclusive and bool(physical) and settled and (self.pending_return or self.recovery_pending)
             # Let Mutter wake a physical mirror in place.
             physical_mirror = any(len(row[-1]) > 1 for row in local)
@@ -196,7 +197,8 @@ class Policy:
                 Display().power(enable=True)
                 self.pending_return = False
                 self.rebase_activity()
-                print('Sunshine selected the reserve display', flush=True)
+                reason = 'no physical outputs' if not physical else 'physical display power saving'
+                print(f'Sunshine selected the reserve display ({reason})', flush=True)
             elif local and any(row[4] for row in local):
                 if local != display.layout:
                     display.apply(local)

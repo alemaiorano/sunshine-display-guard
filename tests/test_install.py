@@ -17,11 +17,12 @@ installer=importlib.util.module_from_spec(spec);spec.loader.exec_module(installe
 class InstallTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
-        self.base=Path(self.temp.name);self.prefix=self.base/'prefix';self.prefix.mkdir()
+        self.base=Path(self.temp.name);self.prefix=self.base/'prefix';self.prefix.mkdir(mode=0o755)
         self.account=types.SimpleNamespace(pw_name='fixture-user',pw_uid=os.getuid(),pw_gid=os.getgid(),pw_dir=str(self.base/'home'))
         for name,value in [('PREFIX',self.prefix),('SYSTEM',self.base/'system'),('USER',self.base/'user'),('STATE',self.base/'observer.json'),('INSTALL_LOCK',self.base/'install.lock')]:
             p=patch.object(installer,name,value);p.start();self.addCleanup(p.stop)
-        self.old=self.prefix/'releases'/'old';self.old.mkdir(parents=True)
+        (self.prefix/'releases').mkdir(mode=0o755)
+        self.old=self.prefix/'releases'/'old';self.old.mkdir(mode=0o755)
         self.files=installer.payload()
         for name in self.files:(self.old/name).write_text('# previous\n')
         (self.prefix/'current').symlink_to(self.old)

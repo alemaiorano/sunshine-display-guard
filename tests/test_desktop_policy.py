@@ -65,6 +65,15 @@ class PolicyTests(unittest.TestCase):
         with patch.object(policy.time,'monotonic',return_value=1):self.p.tick()
         self.d.only.assert_not_called();self.d.apply.assert_not_called()
 
+    def test_slow_snapshot_is_not_physical_activity(self):
+        self.p.last_idle=10000;self.p.last_tick=0;self.idle.GetIdletime.return_value=11000
+        with patch.object(policy.time,'monotonic',return_value=1.) as clock, \
+             patch.object(self.p,'restore_physical') as restore:
+            policy.read_snapshot.side_effect=lambda: setattr(clock,'return_value',1.25)
+            self.p.tick()
+            restore.assert_not_called()
+            self.assertEqual(self.p.last_tick,1.)
+
     def test_pending_input_survives_live_session(self):
         policy.read_lease.return_value={'token':'a'}
         self.p.pending_return=True
@@ -133,6 +142,8 @@ class OtherStreamTests(unittest.TestCase):
         with patch.object(policy.subprocess,'check_output',return_value='invocation'),patch.object(policy.subprocess,'run',return_value=result):
             return policy.other_stream_active()
     def test_no_matching_logs_is_not_error(self):self.assertFalse(self.run_query(code=1))
+    def test_partial_journal_is_not_idle_even_on_success(self):
+        with self.assertRaises(policy.subprocess.CalledProcessError):self.run_query(stderr='partial journal',code=0)
     def test_query_permission_failure_is_not_idle(self):
         with self.assertRaises(policy.subprocess.CalledProcessError):self.run_query(stderr='permission denied',code=1)
     def test_restart_clears_stale_client_balance(self):

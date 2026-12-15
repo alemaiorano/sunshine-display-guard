@@ -84,3 +84,6 @@ already-running Sunshine app can share that app without running prep again;
 this is not certified multi-user isolation. Close conflicting sessions naturally,
 not by killing unrelated clients. See [validation](VALIDATION.md) for exactly what
 was tested, and [recovery](RECOVERY.md) for failures.
+
+Physical mirrors stay configured during standby. Selecting the exclusive app
+in Moonlight still requests the virtual output for that session.
