@@ -13,7 +13,9 @@ size and orientation.
 
 - Preserves extended, mirrored, portrait, landscape and scaled physical layouts.
 - Switches to an **already-provisioned, DRM-backed** reserve output when physical displays
-  enter power saving; physical input requests a verified return to the saved layout.
+  enter power saving in a non-mirrored layout. Physical mirrors stay in place
+  during standby so Mutter can wake them. Physical input requests a verified
+  return when the reserve is active.
 - Adapts an exclusive reserve output to a Moonlight session, without treating a
   mirror group as a single physical monitor. An [optional exclusive profile](docs/EXCLUSIVE-RESERVE.md)
   selects the reserve even with physical monitors connected, restoring the prior layout on exit.

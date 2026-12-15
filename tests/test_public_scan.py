@@ -22,3 +22,13 @@ class ScannerTests(unittest.TestCase):
         self.assertFalse(scanner.scan('examples/config.json',b'{}'))
     def test_github_noreply_metadata_is_allowed(self):
         self.assertFalse(scanner.scan('metadata',b'12345+public-contributor@users.noreply.github.com'))
+    def test_review_is_limited_to_the_two_historical_email_fields(self):
+        address=b'fixture'+b'@example.org'
+        def record(oid,body=b'author\ncommitter\nmerge'):
+            return b'\0'.join([oid,address,address,body,b''])
+        reviewed=record(scanner.REVIEWED_MERGE)
+        self.assertFalse(scanner.scan_metadata(reviewed))
+        self.assertTrue(scanner.scan_metadata(reviewed+record(b'1'*40)))
+        self.assertTrue(scanner.scan_metadata(record(scanner.REVIEWED_MERGE,address)))
+        self.assertTrue(scanner.scan_metadata(reviewed,['fixture']))
+        self.assertTrue(scanner.scan_metadata(reviewed[:-1]))
