@@ -41,6 +41,12 @@ of this repository.
   used locally and is not distributed. These checks supplement manual review;
   they are not a mathematical proof that arbitrary future content is secret-free.
 
+The maintainer reviewed the already public author and committer email fields
+of PR #1 merge `6bb6e1b7a4ce50e71c30ffe4761786f1bae15001`. Only these two
+fields are exempt from the email rule. This does not remove historical data.
+Names, messages, file contents, the external denylist and all future commits
+remain checked. Use GitHub numeric noreply addresses for both commit identities.
+
 The exact reviewed Git revision identifies the source snapshot. Changes after
 review require repeating the relevant checks. No CI badge is used because no
 remote workflow is enabled. Run the local commands in the README for current

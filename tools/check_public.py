@@ -8,6 +8,8 @@ import re
 import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
+# Published PR #1: only the raw author/committer email fields were reviewed.
+REVIEWED_MERGE=b'6bb6e1b7a4ce50e71c30ffe4761786f1bae15001'
 SKIP={'.git','__pycache__','.venv','artifacts','backups','state'}
 BAD_NAMES={'Moonlight.conf','sunshine_state.json','apps.json','restart-credentials.json',
            '.env','id_rsa','id_ed25519','tailscaled.state'}
@@ -20,7 +22,7 @@ PATTERNS=[r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',
 def git(*args):return subprocess.check_output(['git',*args],cwd=ROOT)
 
 
-def scan(name,data,deny=()):
+def scan(name,data,deny=(),*,reviewed_email=False):
     findings=[];path=Path(name)
     if path.name in BAD_NAMES or (path.name=='config.json' and name!='examples/config.json') or path.suffix in {'.pem','.key','.pfx','.log','.bin','.zip','.gz'}:
         findings.append(f'{name}: forbidden artifact/config filename')
@@ -33,11 +35,24 @@ def scan(name,data,deny=()):
         if not address.is_loopback and address not in ipaddress.ip_network('192.0.2.0/24') and address not in ipaddress.ip_network('198.51.100.0/24') and address not in ipaddress.ip_network('203.0.113.0/24'):
             findings.append(f'{name}: non-documentation IP literal');break
     emails=re.findall(r'(?<![\w.+-])[\w.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',text)
-    if any(not re.fullmatch(r'\d+\+[A-Za-z0-9-]+@users\.noreply\.github\.com',e) for e in emails):
+    if not reviewed_email and any(not re.fullmatch(r'\d+\+[A-Za-z0-9-]+@users\.noreply\.github\.com',e) for e in emails):
         findings.append(f'{name}: email address requires review')
     if any(value and value.casefold() in text.casefold() for value in deny):
         findings.append(f'{name}: external private-data denylist match')
     return findings
+
+
+def scan_metadata(records,deny=()):
+    fields=records.split(b'\0')
+    if fields.pop()!=b'' or len(fields)%4:
+        return ['commit-metadata: invalid log framing']
+    errors=[]
+    for i in range(0,len(fields),4):
+        oid,author,committer,other=fields[i:i+4]
+        errors+=scan('commit-metadata',other,deny)
+        for address in (author,committer):
+            errors+=scan('commit-metadata',address,deny,reviewed_email=oid==REVIEWED_MERGE)
+    return errors
 
 
 def inspect(mode,deny=()):
@@ -61,8 +76,8 @@ def inspect(mode,deny=()):
             oid,_,name=row.partition(b' ')
             if git('cat-file','-t',oid.decode()).strip()==b'blob':
                 errors+=scan(name.decode() or 'unnamed-blob',git('cat-file','blob',oid.decode()),deny);count+=1
-        metadata=git('log','--all','--format=%an <%ae>%n%cn <%ce>%n%B')
-        errors+=scan('commit-metadata',metadata,deny)
+        metadata=git('--no-replace-objects','log','--all','-z','--format=%H%x00%ae%x00%ce%x00%an%n%cn%n%B')
+        errors+=scan_metadata(metadata,deny)
         remotes=subprocess.run(['git','config','--get-regexp',r'remote\..*\.url'],cwd=ROOT,capture_output=True).stdout
         errors+=scan('remote-metadata',remotes,deny)
     return dict(mode=mode,objects_scanned=count,errors=sorted(set(errors)))
